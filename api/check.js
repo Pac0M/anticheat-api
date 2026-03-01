@@ -8,7 +8,7 @@ const supabase = createClient(
 
 export default async function handler(req, res) {
   const { hwid, v, name } = req.query;
-
+//
   try {
     // --- 1. VALIDACIÓN PARA EL LAUNCHER (Versión y HWID) ---
     if (hwid && v) {
