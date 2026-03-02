@@ -1,24 +1,44 @@
 import { createClient } from '@supabase/supabase-js';
 
 export default async function handler(req, res) {
-  // 1. Configuración de Supabase (Revisa que estas variables estén en el Panel de Vercel)
+  // 1. Conexión con las variables de entorno de Vercel
   const supabase = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_KEY
   );
 
-  // 2. Obtener datos de la URL
   const { v, hwid, name } = req.query;
 
-  // 3. LOGICA DE SEGURIDAD
   try {
-    // Si falta algún dato, avisamos (esto ayuda a debuguear)
+    // Validación básica de parámetros
     if (!v || !hwid || !name) {
-      return res.status(400).json({ error: "Faltan parametros (v, hwid o name)" });
+      return res.status(400).send("FALTAN_PARAMETROS");
     }
 
-    // A) REGISTRAR O ACTUALIZAR USUARIO
-    // Importante: La tabla debe llamarse 'usuarios' y tener la columna 'hwid' como UNIQUE o Primary Key
+    // 2. LEER CONFIGURACIÓN DESDE LA TABLA 'config'
+    // Traemos la fila con ID 1 (la principal)
+    const { data: config, error: configError } = await supabase
+      .from('config')
+      .select('version_minima, mantenimiento')
+      .eq('id', 1) 
+      .single();
+
+    if (configError || !config) {
+      return res.send("ERROR_CONFIG_DB");
+    }
+
+    // 3. ¿ESTÁ EL SERVIDOR EN MANTENIMIENTO?
+    if (config.mantenimiento === true) {
+      return res.send("MANTENIMIENTO");
+    }
+
+    // 4. ¿LA VERSIÓN DEL LAUNCHER ES LA CORRECTA?
+    // Compara la 'v' que envía el Launcher con 'version_minima' de la DB
+    if (v !== config.version_minima) {
+      return res.send("UPDATE");
+    }
+
+    // 5. REGISTRAR O ACTUALIZAR AL JUGADOR (Heartbeat)
     const { error: dbError } = await supabase
       .from('usuarios')
       .upsert(
@@ -31,19 +51,14 @@ export default async function handler(req, res) {
       );
 
     if (dbError) {
-      return res.status(500).json({ error: "Error en Supabase: " + dbError.message });
+      return res.send("ERROR_UPSERT");
     }
 
-    // B) VERIFICAR VERSIÓN (Ajusta el '1.0.0' a lo que necesites)
-    const VERSION_PERMITIDA = "1.0.0";
-    if (v !== VERSION_PERMITIDA) {
-      return res.send("UPDATE");
-    }
-
-    // SI TODO ESTÁ BIEN
+    // SI TODO PASÓ LAS PRUEBAS
     return res.send("OK");
 
   } catch (err) {
-    return res.status(500).json({ error: "Error interno: " + err.message });
+    console.error(err);
+    return res.send("ERROR_INTERNO");
   }
 }
