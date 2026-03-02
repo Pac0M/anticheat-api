@@ -1,61 +1,49 @@
-import { createClient } from '@supabase/supabase-js'
-
-// Conexión automática usando las variables que pusimos en Vercel
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_KEY
-)
+import { createClient } from '@supabase/supabase-js';
 
 export default async function handler(req, res) {
-  const { hwid, v, name } = req.query;
-//
+  // 1. Configuración de Supabase (Revisa que estas variables estén en el Panel de Vercel)
+  const supabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_KEY
+  );
+
+  // 2. Obtener datos de la URL
+  const { v, hwid, name } = req.query;
+
+  // 3. LOGICA DE SEGURIDAD
   try {
-    // --- 1. VALIDACIÓN PARA EL LAUNCHER (Versión y HWID) ---
-    if (hwid && v) {
-      // Consultamos la versión oficial en la tabla 'config'
-      const { data: config } = await supabase
-        .from('config')
-        .select('version')
-        .single();
-
-      if (v !== config.version) {
-        return res.send("UPDATE"); // Versión vieja
-      }
-
-      // Consultamos si el HWID está autorizado en 'usuarios'
-      const { data: user } = await supabase
-        .from('usuarios')
-        .select('autorizado')
-        .eq('hwid', hwid)
-        .single();
-
-      if (user && user.autorizado === false) {
-        return res.send("BANNED"); // Usuario bloqueado
-      }
-
-      // Si no existe el usuario, podrías elegir registrarlo o solo dar OK
-      return res.send("OK"); 
+    // Si falta algún dato, avisamos (esto ayuda a debuguear)
+    if (!v || !hwid || !name) {
+      return res.status(400).json({ error: "Faltan parametros (v, hwid o name)" });
     }
 
-    // --- 2. VALIDACIÓN PARA EL PLUGIN (AMXX) ---
-    if (name) {
-      // El plugin pregunta si el nombre está "autorizado" y activo
-      const { data: player } = await supabase
-        .from('usuarios')
-        .select('autorizado')
-        .eq('nombre', name)
-        .single();
+    // A) REGISTRAR O ACTUALIZAR USUARIO
+    // Importante: La tabla debe llamarse 'usuarios' y tener la columna 'hwid' como UNIQUE o Primary Key
+    const { error: dbError } = await supabase
+      .from('usuarios')
+      .upsert(
+        { 
+          name: name, 
+          hwid: hwid, 
+          last_login: new Date().toISOString() 
+        }, 
+        { onConflict: 'hwid' }
+      );
 
-      if (player && player.autorizado === true) {
-        return res.send("1"); // El plugin lo deja jugar
-      } else {
-        return res.send("0"); // El plugin lo banea/kickea
-      }
+    if (dbError) {
+      return res.status(500).json({ error: "Error en Supabase: " + dbError.message });
     }
 
-    return res.status(400).send("PETICION_INVALIDA");
+    // B) VERIFICAR VERSIÓN (Ajusta el '1.0.0' a lo que necesites)
+    const VERSION_PERMITIDA = "1.0.0";
+    if (v !== VERSION_PERMITIDA) {
+      return res.send("UPDATE");
+    }
 
-  } catch (error) {
-    return res.status(500).send("ERROR_SERVIDOR");
+    // SI TODO ESTÁ BIEN
+    return res.send("OK");
+
+  } catch (err) {
+    return res.status(500).json({ error: "Error interno: " + err.message });
   }
 }
