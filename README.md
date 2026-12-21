@@ -1,6 +1,6 @@
 # FORJAREX Anti-Cheat
 
-**Sistema anti-cheat y plataforma competitiva para Counter-Strike 1.6**, compuesto por un launcher nativo para Windows, un módulo AMXX en C++ para el servidor de juego y una API en Node.js.
+**Sistema anti-cheat y plataforma para Counter-Strike 1.6**, compuesto por un launcher nativo para Windows, un módulo AMXX en C++ para el servidor de juego y una API en Node.js.
 
 `C++` · `Win32 API` · `Node.js` · `Express` · `AMXX / ReHLDS` · `ECDSA` · `ETW` · `WebView2`
 
@@ -154,8 +154,3 @@ Requiere el SDK de módulos de AMX Mod X y, para el anti-ESP por sonido, los *he
 
 FORJAREX opera en **modo usuario**; no instala un driver de kernel. Como cualquier anti-cheat, eleva el costo de hacer trampa, pero no garantiza una detección total. Por eso combina controles en el cliente, en el servidor de juego y en la API, además de la revisión humana.
 
----
-
-## Autor
-
-**[Tu nombre]** · [correo] · [LinkedIn] · [sitio o portfolio]
